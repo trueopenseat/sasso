@@ -1,0 +1,68 @@
+[package]
+edition = "2021"
+rust-version = "1.74"
+name = "sasso"
+version = "0.22.1"
+build = false
+exclude = [
+    "/bench",
+    "/benches",
+    "/core",
+    "/macros",
+    "/spec",
+    "/docs",
+    "/.github",
+    "/wasm",
+    "/ffi",
+    "/nix",
+    "flake.nix",
+    "flake.lock",
+]
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = "A pure-Rust SCSS to CSS compiler (a dart-sass alternative). Zero dependencies, wasm-friendly, embeddable as a library and usable as a CLI."
+homepage = "https://github.com/momiji-rs/sasso"
+documentation = "https://docs.rs/sasso"
+readme = "README.md"
+keywords = [
+    "sass",
+    "scss",
+    "css",
+    "compiler",
+    "wasm",
+]
+categories = [
+    "compilers",
+    "web-programming",
+]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/momiji-rs/sasso"
+
+[features]
+# The optional dependencies behind these features are not vendored,
+# so the features are kept without them (see tools/vendor-rust.sh).
+cli-clock = []
+default = ["cli-clock"]
+macro = []
+
+[lib]
+name = "sasso"
+path = "src/lib.rs"
+
+[dependencies.sasso-core]
+path = "../sasso-core"
+
+[lints.clippy.all]
+level = "warn"
+priority = -1
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"
+
+[lints.rust.rust_2018_idioms]
+level = "warn"
+priority = -1

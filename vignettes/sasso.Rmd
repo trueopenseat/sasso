@@ -1,0 +1,147 @@
+---
+title: "Getting started with sasso"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with sasso}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+## What this package is
+
+`sasso` compiles Sass to CSS. It presents the same interface as the `sass`
+package and uses a different compiler behind it: the
+[sasso](https://github.com/momiji-rs/sasso) library, a pure-Rust implementation
+that aims at byte-for-byte parity with dart-sass.
+
+If you have code written against `sass`, the functions are the same:
+
+```{r}
+library(sasso)
+
+sass("foo { margin: 122px * .3; }")
+```
+
+Variables, layers and bundles work as they always did:
+
+```{r}
+sass(list(
+  list(width = "122px"),
+  "foo { margin: $width * .3; }"
+))
+
+sass(sass_layer(
+  defaults = list(color = "blue !default"),
+  rules = "body { color: $color; }"
+))
+```
+
+## What differs from the sass package
+
+The compiler is not LibSass, so a few things behave differently.
+
+### Options the backend cannot honour
+
+`precision` and `source_comments` are accepted and ignored. Setting either to
+something other than its default warns once per session:
+
+```{r}
+sass("foo { margin: 1px * 0.1234567891; }")
+```
+
+Numbers print at full precision, as dart-sass does, rather than being rounded to
+`precision` digits.
+
+`output_style` has two effective styles. `"nested"` renders as `"expanded"`
+and `"compact"` as `"compressed"`:
+
+```{r}
+sass("foo { margin: 0; }", options = sass_options(output_style = "compressed"))
+```
+
+`indent` and `linefeed` are emulated by rewriting the emitted CSS, so they
+still work. `indent` is the exception when a source map is requested, because
+re-indenting would invalidate the map; that combination warns and is ignored.
+
+Silence the warnings with:
+
+```{r}
+options(sasso.warn_unsupported = FALSE)
+```
+
+### Output formatting
+
+Blank lines between rules follow the grouping of the source, as dart-sass does.
+LibSass put a blank line between every top-level rule; sasso does not separate
+rules that came from unnesting:
+
+```{r}
+cat(sass("nav { ul { margin: 0; } li { display: inline-block; } }"))
+```
+
+Computed colours are printed as `rgb()` with percentages, where LibSass
+printed a colour name when one existed:
+
+```{r}
+sass("a { b: mix(#f00, #00f); }")
+```
+
+A plain-CSS import keeps its quotes instead of being rewritten to `url()`:
+
+```{r}
+sass("@import \"foo.css\"; a { b: c; }")
+```
+
+### Import resolution
+
+Imports resolve the way LibSass resolved them. A path is tried exactly as
+written, then in its `_partial` form and with `.scss`, `.sass` and `.css`
+appended; more than one match in the same directory is an error, a directory's
+`index` files are used only when nothing matches directly, and
+`*.import.scss` files are ignored. Trying the path as written is what lets
+`sass_file()` import an extension-less `tempfile()`:
+
+```{r}
+tmp <- tempfile()
+writeLines("a { b: c; }", tmp)
+sass(sass_file(tmp))
+```
+
+### Deprecation warnings
+
+The compiler warns about deprecated Sass features such as `@import`. Those
+warnings are not shown by default, because LibSass had none and they would make
+existing packages noisy. To see them as R warnings:
+
+```{r}
+options(sasso.deprecation_warnings = TRUE)
+```
+
+### Errors
+
+Error messages follow dart-sass rather than LibSass, and carry a source excerpt:
+
+```{r, error = TRUE}
+sass("a { color: $nope; }")
+```
+
+### Modules
+
+`@use` and `@forward` are supported, which LibSass never implemented.
+
+### Caching
+
+The compilation cache is stored under `tools::R_user_dir("sasso", "cache")`
+rather than the `sass` directory, so CSS compiled by the old package is never
+reused. Everything else about caching (`sass_cache_get()`, `sass_file_cache()`,
+the `sass.cache` option) is unchanged.
+
+### Compiler version
+
+```{r}
+sass_version()
+```

@@ -1,0 +1,31 @@
+[package]
+name = "sasso-r"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.74"
+license = "MIT"
+publish = false
+description = "C ABI shim that lets the sasso R package drive the sasso SCSS compiler."
+
+[lib]
+name = "sasso_r"
+crate-type = ["staticlib"]
+
+[dependencies]
+# A path dependency on the vendored crate (see src/rust/README.md): the package
+# must build with no network access and no registry index, and a path
+# dependency needs neither.
+#
+# The published sasso crate declares no features and depends on nothing but
+# sasso-core, so there is nothing to switch off here.
+sasso = { path = "vendor/sasso" }
+
+[profile.release]
+# `panic = "unwind"` is required, not a preference: every entry point below
+# wraps its body in `catch_unwind`, which is a no-op under `abort`. A Rust
+# panic must never unwind across the C boundary into R.
+panic = "unwind"
+opt-level = 3
+codegen-units = 1
+lto = "thin"
+strip = true

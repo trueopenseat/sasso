@@ -1,0 +1,44 @@
+[package]
+edition = "2021"
+rust-version = "1.74"
+name = "sasso-core"
+version = "0.22.1"
+build = false
+autolib = false
+autobins = false
+autoexamples = false
+autotests = false
+autobenches = false
+description = "The compiler behind sasso, a pure-Rust SCSS to CSS compiler. Depend on `sasso`, which re-exports all of it."
+homepage = "https://github.com/momiji-rs/sasso"
+documentation = "https://docs.rs/sasso"
+readme = "README.md"
+keywords = [
+    "sass",
+    "scss",
+    "css",
+    "compiler",
+    "wasm",
+]
+categories = [
+    "compilers",
+    "web-programming",
+]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/momiji-rs/sasso"
+
+[lib]
+name = "sasso_core"
+path = "src/lib.rs"
+
+[lints.clippy.all]
+level = "warn"
+priority = -1
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"
+
+[lints.rust.rust_2018_idioms]
+level = "warn"
+priority = -1

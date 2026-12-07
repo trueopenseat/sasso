@@ -1,0 +1,110 @@
+#!/bin/sh
+# Configure the build of the sasso R package.
+#
+# The package compiles a small Rust shim (src/rust) into a static library and
+# links it into the R shared object, so a Rust toolchain is required. The
+# Rust dependencies are vendored under src/rust/vendor, so no network access
+# is needed.
+
+set -e
+
+MIN_RUST_MINOR=74   # sasso's MSRV is 1.74
+
+# --- locate cargo -----------------------------------------------------------
+
+if [ -z "$CARGO" ]; then
+  if command -v cargo >/dev/null 2>&1; then
+    CARGO=cargo
+  elif [ -x "$HOME/.cargo/bin/cargo" ]; then
+    CARGO="$HOME/.cargo/bin/cargo"
+  else
+    cat >&2 <<'EOF'
+--------------------------- [ ERROR ] ---------------------------
+The sasso package needs a Rust toolchain, and cargo was not found.
+
+Install Rust 1.74 or newer from https://rustup.rs, or set the CARGO
+environment variable to the cargo executable, then install again.
+------------------------------------------------------------------
+EOF
+    exit 1
+  fi
+fi
+
+# --- check the version ------------------------------------------------------
+
+cargo_version=`"$CARGO" --version 2>/dev/null | sed -n 's/^cargo \([0-9]*\)\.\([0-9]*\).*/\1 \2/p'`
+if [ -z "$cargo_version" ]; then
+  echo "configure: could not determine the cargo version from '$CARGO --version'" >&2
+  exit 1
+fi
+cargo_major=`echo "$cargo_version" | cut -d' ' -f1`
+cargo_minor=`echo "$cargo_version" | cut -d' ' -f2`
+
+if [ "$cargo_major" -lt 1 ] || { [ "$cargo_major" -eq 1 ] && [ "$cargo_minor" -lt "$MIN_RUST_MINOR" ]; }; then
+  echo "configure: cargo $cargo_major.$cargo_minor is too old; sasso needs 1.$MIN_RUST_MINOR or newer" >&2
+  exit 1
+fi
+
+# --- check the vendored sources --------------------------------------------
+
+if [ ! -d "src/rust/vendor" ]; then
+  echo "configure: src/rust/vendor is missing; the package source is incomplete" >&2
+  exit 1
+fi
+
+# --- platform specifics ----------------------------------------------------
+
+# Rust names a static library lib<name>.a everywhere except on MSVC targets,
+# where it is <name>.lib.
+RUST_STATICLIB="libsasso_r.a"
+RUSTC_BIN=rustc
+if [ -n "$RUSTC" ]; then
+  RUSTC_BIN="$RUSTC"
+fi
+if command -v "$RUSTC_BIN" >/dev/null 2>&1; then
+  host=`"$RUSTC_BIN" -vV 2>/dev/null | sed -n 's/^host: //p'`
+  case "$host" in
+    *-msvc) RUST_STATICLIB="sasso_r.lib" ;;
+  esac
+fi
+
+case "`uname -s`" in
+  MINGW*|MSYS*|CYGWIN*|Windows_NT)
+    PKG_LIBS_EXTRA="-lws2_32 -ladvapi32 -luserenv -lbcrypt -lntdll -lkernel32"
+    ;;
+  *)
+    # What Rust's std needs on Unix-likes: threads, dynamic loading, math.
+    PKG_LIBS_EXTRA="-lpthread -ldl -lm"
+    ;;
+esac
+
+# The Rust static library carries debug information that is of no use to R and
+# roughly doubles the size of the shared object, so it is dropped at link time.
+# The symbol table stays, which keeps R CMD check able to inspect the compiled
+# code. Set SASSO_STRIP_LDFLAGS to override (an empty value disables it).
+if [ -z "${SASSO_STRIP_LDFLAGS+set}" ]; then
+  case "`uname -s`" in
+    Darwin) SASSO_STRIP_LDFLAGS="-Wl,-S" ;;
+    MINGW*|MSYS*|CYGWIN*|Windows_NT) SASSO_STRIP_LDFLAGS="" ;;
+    *) SASSO_STRIP_LDFLAGS="-Wl,--strip-debug" ;;
+  esac
+fi
+
+# --- write src/Makevars ----------------------------------------------------
+
+# cargo's home lives inside the package (see src/Makevars.in). The absolute
+# path is baked in here because the make recipe runs from src/rust.
+CARGO_HOME_DIR=`pwd`/src/rust/.cargo-home
+# Escape the characters sed treats specially in a replacement.
+CARGO_HOME_ESCAPED=`printf '%s' "$CARGO_HOME_DIR" | sed -e 's/[&|\\]/\\\\&/g'`
+
+sed \
+  -e "s|@CARGO@|$CARGO|g" \
+  -e "s|@CARGO_HOME@|$CARGO_HOME_ESCAPED|g" \
+  -e "s|@RUST_STATICLIB@|$RUST_STATICLIB|g" \
+  -e "s|@PKG_LIBS_EXTRA@|$PKG_LIBS_EXTRA|g" \
+  -e "s|@STRIP_LDFLAGS@|$SASSO_STRIP_LDFLAGS|g" \
+  src/Makevars.in > src/Makevars
+
+echo "configure: sasso will build libsasso_r with cargo $cargo_major.$cargo_minor ($RUST_STATICLIB)"
+exit 0

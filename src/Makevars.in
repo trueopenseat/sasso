@@ -1,0 +1,33 @@
+# Generated from Makevars.in by ./configure -- do not edit.
+
+RUST_DIR = rust
+CARGO = @CARGO@
+# cargo's home lives inside the package: installing must not write to the
+# user's home directory, and a fresh home cannot pick up a stray config. The
+# absolute path is baked in by ./configure, because the recipe below runs
+# from src/rust.
+CARGO_HOME = @CARGO_HOME@
+
+# --offline: the dependencies are vendored in src/rust/vendor and used by path.
+# --locked:  fail rather than silently resolving something other than what
+#            src/rust/Cargo.lock records.
+CARGO_FLAGS = build --release --offline --locked
+
+RUST_TARGET_DIR = $(RUST_DIR)/target
+RUST_LIB = $(RUST_TARGET_DIR)/release/@RUST_STATICLIB@
+
+RUST_SOURCES = $(RUST_DIR)/src/lib.rs $(RUST_DIR)/src/importer.rs
+
+PKG_LIBS = $(RUST_LIB) @PKG_LIBS_EXTRA@ @STRIP_LDFLAGS@
+
+all: $(SHLIB)
+
+$(SHLIB): $(RUST_LIB)
+
+$(RUST_LIB): $(RUST_DIR)/Cargo.toml $(RUST_DIR)/Cargo.lock $(RUST_SOURCES)
+	cd $(RUST_DIR) && CARGO_HOME=$(CARGO_HOME) $(CARGO) $(CARGO_FLAGS)
+
+clean:
+	rm -rf $(RUST_TARGET_DIR) $(RUST_DIR)/.cargo-home $(SHLIB) $(OBJECTS)
+
+.PHONY: all clean

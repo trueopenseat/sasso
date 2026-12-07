@@ -1,0 +1,4 @@
+#!/bin/sh
+# Remove the files the build creates inside the package directory.
+rm -rf src/rust/target src/rust/.cargo-home
+rm -f src/Makevars src/*.o src/*.so src/*.dylib src/*.dll
