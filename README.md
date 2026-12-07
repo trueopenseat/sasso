@@ -10,6 +10,11 @@ The R API is unchanged (`sass()`, `sass_options()`, `sass_layer()`,
 as they did), so switching backends is a matter of loading `sasso` instead of
 `sass`.
 
+> **Notice.** The R API is the one defined by the
+> [sass](https://github.com/rstudio/sass) package, and the library that compiles
+> the stylesheets is the [sasso](https://github.com/momiji-rs/sasso) Rust
+> library. This package bundles that library; it does not include LibSass.
+
 ## Installation
 
 The package builds a small Rust shim, so a Rust toolchain (1.74 or newer) must

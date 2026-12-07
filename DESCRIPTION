@@ -7,9 +7,10 @@ Authors@R: c(
 Description: An 'SCSS' compiler, powered by the 'sasso' library, a pure-Rust
     implementation of the 'Sass' CSS extension language. With this, R
     developers can use variables, inheritance, and functions to generate
-    dynamic style sheets. The package exposes the same interface as the 'sass'
-    package, which was built on 'LibSass', so existing code can switch
-    backends by loading this package instead.
+    dynamic style sheets. The R interface is the one defined by the 'sass'
+    package, and the library that compiles the stylesheets is the 'sasso' Rust
+    library rather than 'LibSass', so existing code can switch backends by
+    loading this package instead.
 License: MIT + file LICENSE
 URL: https://github.com/trueopenseat/sasso
 BugReports: https://github.com/trueopenseat/sasso/issues

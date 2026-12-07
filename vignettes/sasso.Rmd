@@ -18,6 +18,10 @@ package and uses a different compiler behind it: the
 [sasso](https://github.com/momiji-rs/sasso) library, a pure-Rust implementation
 that aims at byte-for-byte parity with dart-sass.
 
+**Notice:** the R API is the one defined by the `sass` package, and the library
+that compiles the stylesheets is the `sasso` Rust library; this package bundles
+that library and does not include LibSass.
+
 If you have code written against `sass`, the functions are the same:
 
 ```{r}
