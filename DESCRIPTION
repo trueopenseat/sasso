@@ -2,18 +2,6 @@ Package: sasso
 Title: Syntactically Awesome Style Sheets ('Sass')
 Version: 0.1.0
 Authors@R: c(
-    person("Joe", "Cheng", , "joe@posit.co", role = "aut"),
-    person("Timothy", "Mastny", , "tim.mastny@gmail.com", role = "aut"),
-    person("Richard", "Iannone", , "rich@posit.co", role = "aut",
-           comment = c(ORCID = "0000-0003-3925-190X")),
-    person("Barret", "Schloerke", , "barret@posit.co", role = "aut",
-           comment = c(ORCID = "0000-0003-9986-114X")),
-    person("Carson", "Sievert", , "carson@posit.co", role = "aut",
-           comment = c(ORCID = "0000-0002-4958-2844")),
-    person("Christophe", "Dervieux", , "cderv@posit.co", role = "ctb"),
-    person(, "RStudio", role = c("cph", "fnd")),
-    person(, "momiji-rs", role = "cph",
-           comment = "sasso SCSS compiler, https://github.com/momiji-rs/sasso"),
     person(given = "trueseat", email = "trueseat@proton.me", role = c("aut", "cre"))
   )
 Description: An 'SCSS' compiler, powered by the 'sasso' library, a pure-Rust
