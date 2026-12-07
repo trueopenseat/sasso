@@ -14,7 +14,7 @@ Authors@R: c(
     person(, "RStudio", role = c("cph", "fnd")),
     person(, "momiji-rs", role = "cph",
            comment = "sasso SCSS compiler, https://github.com/momiji-rs/sasso"),
-    person("TODO", "Maintainer", , "maintainer@example.com", role = c("aut", "cre"))
+    person(given = "trueseat", email = "trueseat@proton.me", role = c("aut", "cre"))
   )
 Description: An 'SCSS' compiler, powered by the 'sasso' library, a pure-Rust
     implementation of the 'Sass' CSS extension language. With this, R
