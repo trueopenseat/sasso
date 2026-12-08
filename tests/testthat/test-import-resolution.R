@@ -201,7 +201,11 @@ test_that("relative imports resolve against the importing file", {
 test_that("an absolute path can be imported", {
   dir <- local_fixture(list("dep" = "a { from: abs-exact; }"))
   entry <- file.path(dir, "entry.scss")
-  writeLines(sprintf("@import '%s';", file.path(dir, "dep")), entry)
+  # A backslash is an escape character in a Sass string, so a Windows path
+  # written into a stylesheet has to double them; otherwise the compiler sees
+  # a mangled path and reports that the stylesheet cannot be found.
+  path <- gsub("\\\\", "\\\\\\\\", file.path(dir, "dep"))
+  writeLines(sprintf("@import '%s';", path), entry)
   expect_match(sass(sass_file(entry)), "from: abs-exact;", fixed = TRUE)
 })
 
