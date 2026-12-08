@@ -2,6 +2,7 @@
 ^src/rust/target$
 ^src/rust/\.cargo-home$
 ^src/Makevars$
+^src/symbols\.rds$
 ^src/.*\.o$
 ^src/.*\.so$
 ^src/.*\.dylib$
