@@ -7,10 +7,10 @@
 
 #' Report the version of the Sass compiler
 #'
-#' Returns the version of the href{https://github.com/momiji-rs/sasso}{sasso}
+#' Returns the version of the [sasso](https://github.com/momiji-rs/sasso)
 #' compiler that this package was built against. Include it in bug reports.
 #'
-#' @return A character string, e.g. code{"0.22.1"}.
+#' @return A character string, e.g. `"0.22.1"`.
 #' @export
 #' @examples
 #' sass_version()

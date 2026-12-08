@@ -11,23 +11,31 @@ CARGO_HOME = @CARGO_HOME@
 # --offline: the dependencies are vendored in src/rust/vendor and used by path.
 # --locked:  fail rather than silently resolving something other than what
 #            src/rust/Cargo.lock records.
-CARGO_FLAGS = build --release --offline --locked
+CARGO_FLAGS = build --release --offline --locked @CARGO_FLAGS_EXTRA@
 
 RUST_TARGET_DIR = $(RUST_DIR)/target
-RUST_LIB = $(RUST_TARGET_DIR)/release/@RUST_STATICLIB@
+RUST_LIB = $(RUST_TARGET_DIR)/@RUST_LIB_SUBDIR@/@RUST_STATICLIB@
 
 RUST_SOURCES = $(RUST_DIR)/src/lib.rs $(RUST_DIR)/src/importer.rs
 
 PKG_LIBS = $(RUST_LIB) @PKG_LIBS_EXTRA@ @STRIP_LDFLAGS@
 
-all: $(SHLIB)
+all: $(SHLIB) cleanup
 
 $(SHLIB): $(RUST_LIB)
 
 $(RUST_LIB): $(RUST_DIR)/Cargo.toml $(RUST_DIR)/Cargo.lock $(RUST_SOURCES)
 	cd $(RUST_DIR) && CARGO_HOME=$(CARGO_HOME) $(CARGO) $(CARGO_FLAGS)
 
+# R CMD check inspects the static libraries it finds inside the package and
+# reports the entry points they refer to that must not be called from compiled
+# code. Rust's standard library refers to abort() from its panic machinery and
+# that reference cannot be removed, so the library is deleted once it has been
+# linked; the CRAN packages gifski and prqlr do the same.
+cleanup: $(SHLIB)
+	rm -rf $(RUST_TARGET_DIR) $(RUST_DIR)/.cargo-home
+
 clean:
 	rm -rf $(RUST_TARGET_DIR) $(RUST_DIR)/.cargo-home $(SHLIB) $(OBJECTS)
 
-.PHONY: all clean
+.PHONY: all clean cleanup

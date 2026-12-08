@@ -51,6 +51,13 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      # R on Windows links with the Rtools (MinGW) toolchain, so the package
+      # builds the shim for x86_64-pc-windows-gnu; the runner's default
+      # toolchain is the MSVC one and does not ship that target.
+      - name: Add the GNU Windows target
+        if: runner.os == 'Windows'
+        run: rustup target add x86_64-pc-windows-gnu
+
       - uses: r-lib/actions/check-r-package@v2
         with:
           upload-snapshots: true

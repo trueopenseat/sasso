@@ -90,8 +90,17 @@ test_that("a file with an unknown extension is imported as written", {
   expect_match(compile_import(dir, "@import 'dep.txt';"), "from: txt;", fixed = TRUE)
 })
 
+# A file system that ignores case resolves `dep.scss` to `dep.SCSS`, so the
+# rule that an upper-case extension is not tried cannot be observed there.
+local_case_sensitive <- function(dir) {
+  probe <- file.path(dir, "case-probe")
+  writeLines("x", probe)
+  !file.exists(file.path(dir, "CASE-PROBE"))
+}
+
 test_that("an upper-case extension is not tried", {
   dir <- local_fixture(list("dep.SCSS" = "a { from: upper; }"))
+  skip_if_not(local_case_sensitive(dir), "the file system is case-insensitive")
   expect_error(compile_import(dir, "@import 'dep';"))
 })
 

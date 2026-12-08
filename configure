@@ -5,6 +5,10 @@
 # links it into the R shared object, so a Rust toolchain is required. The
 # Rust dependencies are vendored under src/rust/vendor, so no network access
 # is needed.
+#
+# R runs this script as ./configure on Unix-alikes. On Windows it does not:
+# it runs ./configure.ucrt (R >= 4.2) or ./configure.win through 'sh', and
+# both of those files source this one, so this has to stay POSIX sh.
 
 set -e
 
@@ -13,12 +17,21 @@ MIN_RUST_MINOR=74   # sasso's MSRV is 1.74
 # --- locate cargo -----------------------------------------------------------
 
 if [ -z "$CARGO" ]; then
-  if command -v cargo >/dev/null 2>&1; then
-    CARGO=cargo
-  elif [ -x "$HOME/.cargo/bin/cargo" ]; then
-    CARGO="$HOME/.cargo/bin/cargo"
-  else
-    cat >&2 <<'EOF'
+  for candidate in \
+      cargo \
+      "$HOME/.cargo/bin/cargo" \
+      "$USERPROFILE/.cargo/bin/cargo" \
+      "${CARGO_HOME:+$CARGO_HOME/bin/cargo}"
+  do
+    if command -v "$candidate" >/dev/null 2>&1; then
+      CARGO="$candidate"
+      break
+    fi
+  done
+fi
+
+if [ -z "$CARGO" ]; then
+  cat >&2 <<'EOF'
 --------------------------- [ ERROR ] ---------------------------
 The sasso package needs a Rust toolchain, and cargo was not found.
 
@@ -26,9 +39,29 @@ Install Rust 1.74 or newer from https://rustup.rs, or set the CARGO
 environment variable to the cargo executable, then install again.
 ------------------------------------------------------------------
 EOF
-    exit 1
+  exit 1
+fi
+
+# rustc normally sits next to cargo; find it so that its version can be
+# reported and its host triple inspected.
+RUSTC_BIN="${RUSTC:-rustc}"
+if ! command -v "$RUSTC_BIN" >/dev/null 2>&1; then
+  rustc_beside_cargo=`dirname "$CARGO"`/rustc
+  if command -v "$rustc_beside_cargo" >/dev/null 2>&1; then
+    RUSTC_BIN="$rustc_beside_cargo"
   fi
 fi
+if ! command -v "$RUSTC_BIN" >/dev/null 2>&1; then
+  echo "configure: rustc was not found next to '$CARGO'; set the RUSTC environment variable" >&2
+  exit 1
+fi
+
+# --- report the toolchain ---------------------------------------------------
+
+# R CMD check reads the install log and wants the rustc version before the
+# first 'Compiling' line, so both versions are printed here.
+echo "configure: $("$CARGO" --version)"
+echo "configure: $("$RUSTC_BIN" --version)"
 
 # --- check the version ------------------------------------------------------
 
@@ -54,29 +87,47 @@ fi
 
 # --- platform specifics ----------------------------------------------------
 
-# Rust names a static library lib<name>.a everywhere except on MSVC targets,
-# where it is <name>.lib.
-RUST_STATICLIB="libsasso_r.a"
-RUSTC_BIN=rustc
-if [ -n "$RUSTC" ]; then
-  RUSTC_BIN="$RUSTC"
-fi
-if command -v "$RUSTC_BIN" >/dev/null 2>&1; then
-  host=`"$RUSTC_BIN" -vV 2>/dev/null | sed -n 's/^host: //p'`
-  case "$host" in
-    *-msvc) RUST_STATICLIB="sasso_r.lib" ;;
+# The Rust target that matches the toolchain R links with on Windows. R uses
+# the Rtools (MinGW) compiler, so the static library has to be built for the
+# matching GNU target whatever rustc's own host triple is: a rustup default of
+# *-msvc would produce a .lib that Rtools' gcc cannot link.
+windows_target() {
+  makeconf="${R_HOME}/etc${R_ARCH}/Makeconf"
+  compiled_by=""
+  if [ -r "$makeconf" ]; then
+    compiled_by=`sed -n 's/^R_COMPILED_BY *= *//p' "$makeconf" | head -n 1`
+  fi
+  case "${R_ARCH}${PROCESSOR_ARCHITECTURE}`uname -m`" in
+    *aarch*|*arm64*|*ARM64*) echo "aarch64-pc-windows-gnullvm" ; return 0 ;;
+    *i386*|*i686*) echo "i686-pc-windows-gnu" ; return 0 ;;
   esac
-fi
+  case "$compiled_by" in
+    *clang*) echo "x86_64-pc-windows-gnullvm" ;;
+    *) echo "x86_64-pc-windows-gnu" ;;
+  esac
+}
+
+# Rust names a static library lib<name>.a for every target used here.
+RUST_STATICLIB="libsasso_r.a"
+RUST_TARGET=""
+RUST_LIB_SUBDIR="release"
+PKG_LIBS_EXTRA="-lpthread -ldl -lm"
 
 case "`uname -s`" in
   MINGW*|MSYS*|CYGWIN*|Windows_NT)
-    PKG_LIBS_EXTRA="-lws2_32 -ladvapi32 -luserenv -lbcrypt -lntdll -lkernel32"
-    ;;
-  *)
-    # What Rust's std needs on Unix-likes: threads, dynamic loading, math.
-    PKG_LIBS_EXTRA="-lpthread -ldl -lm"
+    RUST_TARGET=`windows_target`
+    RUST_LIB_SUBDIR="$RUST_TARGET/release"
+    # What Rust's std needs on Windows.
+    PKG_LIBS_EXTRA="-lws2_32 -ladvapi32 -luserenv -ldbghelp -lbcrypt -lntdll"
     ;;
 esac
+
+if [ -n "$RUST_TARGET" ] && command -v rustup >/dev/null 2>&1; then
+  if ! rustup target list --installed 2>/dev/null | grep -qx "$RUST_TARGET"; then
+    echo "configure: WARNING: the Rust target $RUST_TARGET is not installed;" >&2
+    echo "configure: run 'rustup target add $RUST_TARGET' if the build fails" >&2
+  fi
+fi
 
 # The Rust static library carries debug information that is of no use to R and
 # roughly doubles the size of the shared object, so it is dropped at link time.
@@ -95,16 +146,26 @@ fi
 # cargo's home lives inside the package (see src/Makevars.in). The absolute
 # path is baked in here because the make recipe runs from src/rust.
 CARGO_HOME_DIR=`pwd`/src/rust/.cargo-home
+
 # Escape the characters sed treats specially in a replacement.
-CARGO_HOME_ESCAPED=`printf '%s' "$CARGO_HOME_DIR" | sed -e 's/[&|\\]/\\\\&/g'`
+escape() {
+  printf '%s' "$1" | sed -e 's/[&|\\]/\\\\&/g'
+}
+
+CARGO_FLAGS_EXTRA=""
+if [ -n "$RUST_TARGET" ]; then
+  CARGO_FLAGS_EXTRA="--target=$RUST_TARGET"
+fi
 
 sed \
-  -e "s|@CARGO@|$CARGO|g" \
-  -e "s|@CARGO_HOME@|$CARGO_HOME_ESCAPED|g" \
-  -e "s|@RUST_STATICLIB@|$RUST_STATICLIB|g" \
-  -e "s|@PKG_LIBS_EXTRA@|$PKG_LIBS_EXTRA|g" \
-  -e "s|@STRIP_LDFLAGS@|$SASSO_STRIP_LDFLAGS|g" \
+  -e "s|@CARGO@|`escape "$CARGO"`|g" \
+  -e "s|@CARGO_HOME@|`escape "$CARGO_HOME_DIR"`|g" \
+  -e "s|@CARGO_FLAGS_EXTRA@|`escape "$CARGO_FLAGS_EXTRA"`|g" \
+  -e "s|@RUST_LIB_SUBDIR@|`escape "$RUST_LIB_SUBDIR"`|g" \
+  -e "s|@RUST_STATICLIB@|`escape "$RUST_STATICLIB"`|g" \
+  -e "s|@PKG_LIBS_EXTRA@|`escape "$PKG_LIBS_EXTRA"`|g" \
+  -e "s|@STRIP_LDFLAGS@|`escape "$SASSO_STRIP_LDFLAGS"`|g" \
   src/Makevars.in > src/Makevars
 
-echo "configure: sasso will build libsasso_r with cargo $cargo_major.$cargo_minor ($RUST_STATICLIB)"
+echo "configure: sasso will build $RUST_STATICLIB with cargo $cargo_major.$cargo_minor${RUST_TARGET:+ for $RUST_TARGET}"
 exit 0

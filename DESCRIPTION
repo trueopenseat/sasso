@@ -1,6 +1,6 @@
 Package: sasso
 Title: Syntactically Awesome Style Sheets ('Sass')
-Version: 0.1.0
+Version: 0.1.1
 Authors@R: c(
     person(given = "trueseat", email = "trueseat@proton.me", role = c("aut", "cre"))
   )
@@ -8,9 +8,9 @@ Description: An 'SCSS' compiler, powered by the 'sasso' library, a pure-Rust
     implementation of the 'Sass' CSS extension language. With this, R
     developers can use variables, inheritance, and functions to generate
     dynamic style sheets. The R interface is the one defined by the 'sass'
-    package, and the library that compiles the stylesheets is the 'sasso' Rust
-    library rather than 'LibSass', so existing code can switch backends by
-    loading this package instead.
+    package, and the library that compiles those style sheets is the 'sasso'
+    Rust library rather than 'LibSass', so existing code can switch to this
+    implementation by loading this package instead.
 License: MIT + file LICENSE
 URL: https://github.com/trueopenseat/sasso
 BugReports: https://github.com/trueopenseat/sasso/issues

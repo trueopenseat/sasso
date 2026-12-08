@@ -1,3 +1,20 @@
+# sasso 0.1.1
+
+* Fixed the installation on Windows. R only runs `configure.ucrt` or
+  `configure.win` there, so the package now ships both, and the Rust static
+  library is built for the GNU target that Rtools links with rather than for
+  whatever `rustc` happens to use by default.
+
+* `configure` reports the `rustc` version before the build starts, which
+  `R CMD check` requires.
+
+* The Rust static library is removed once it has been linked, so that
+  `R CMD check` no longer reports `abort` as an entry point called by the
+  compiled code.
+
+* Fixed the documentation of `sass_version()`, which had lost the backslashes
+  of its `\code{}` and `\href{}{}` macros.
+
 # sasso 0.1.0
 
 First release.

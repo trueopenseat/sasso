@@ -1,0 +1,5 @@
+#!/bin/sh
+# R on Windows does not run ./configure: it runs ./configure.ucrt (R >= 4.2,
+# UCRT builds) or ./configure.win through 'sh'. Both of those files are this
+# one, which simply sources the real configure script.
+. ./configure

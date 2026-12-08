@@ -7,10 +7,10 @@
 sass_version()
 }
 \value{
-A character string, e.g. code{"0.22.1"}.
+A character string, e.g. \code{"0.22.1"}.
 }
 \description{
-Returns the version of the href{https://github.com/momiji-rs/sasso}{sasso}
+Returns the version of the \href{https://github.com/momiji-rs/sasso}{sasso}
 compiler that this package was built against. Include it in bug reports.
 }
 \examples{
