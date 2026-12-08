@@ -3,7 +3,9 @@
 * Fixed the installation on Windows. R only runs `configure.ucrt` or
   `configure.win` there, so the package now ships both, and the Rust static
   library is built for the GNU target that Rtools links with rather than for
-  whatever `rustc` happens to use by default.
+  whatever `rustc` happens to use by default. The Windows link line now also
+  names the system libraries that `rustc` reports for the shim, including the
+  one that provides `WaitOnAddress()`.
 
 * `configure` reports the `rustc` version before the build starts, which
   `R CMD check` requires.

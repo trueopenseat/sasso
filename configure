@@ -117,8 +117,34 @@ case "`uname -s`" in
   MINGW*|MSYS*|CYGWIN*|Windows_NT)
     RUST_TARGET=`windows_target`
     RUST_LIB_SUBDIR="$RUST_TARGET/release"
-    # What Rust's std needs on Windows.
-    PKG_LIBS_EXTRA="-lws2_32 -ladvapi32 -luserenv -ldbghelp -lbcrypt -lntdll"
+    # The libraries Rust's std needs on Windows, as reported by
+    # 'rustc --print native-static-libs' for this crate (plus the two that
+    # older rustc releases asked for).
+    PKG_LIBS_EXTRA="-lkernel32 -lntdll -luserenv -lws2_32 -ladvapi32 -lbcrypt -ldbghelp"
+    # std's futex implementation calls WaitOnAddress() and friends. On MinGW
+    # they live in libsynchronization.a, which is what rustc links against;
+    # older distributions only ship the api-ms-win-core-synch-l1-2-0 import
+    # library, so both names are tried.
+    futex_lib="-lsynchronization"
+    futex_found=no
+    cc_probe="${CC:-gcc}"
+    for candidate in synchronization api-ms-win-core-synch-l1-2-0; do
+      libfile=`"$cc_probe" -print-file-name="lib$candidate.a" 2>/dev/null`
+      case "$libfile" in
+        /*|[A-Za-z]:*)
+          if [ -f "$libfile" ]; then
+            futex_lib="-l$candidate"
+            futex_found=yes
+            break
+          fi
+          ;;
+      esac
+    done
+    if [ "$futex_found" = "no" ]; then
+      echo "configure: WARNING: no import library for the Windows futex API (WaitOnAddress) was found;" >&2
+      echo "configure: the link step needs libsynchronization.a from Rtools" >&2
+    fi
+    PKG_LIBS_EXTRA="$PKG_LIBS_EXTRA $futex_lib"
     ;;
 esac
 
